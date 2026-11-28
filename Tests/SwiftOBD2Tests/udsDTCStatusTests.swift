@@ -56,6 +56,25 @@ final class UDSDTCStatusTests: XCTestCase {
         XCTAssertEqual(ELM327.parseUDS19Data(data).map(\.code), ["P0A60-28"])
     }
 
+    /// The owner's BECM asked with mask AF, 2026-11-28: nine entries, all status 20.
+    func testBECMFailuresOnlyReply() throws {
+        let lines = ["7EC10275902AF0AA600", "7EC21200ABF12200CDF", "7EC220020305073200A",
+                     "7EC231F9320F0004720", "7EC24F0010020F00316", "7EC25201B4800200000"]
+        let data = try XCTUnwrap(try CANParser(lines, idBits: 11).messages.first?.data)
+        let codes = ELM327.parseUDS19Data(data)
+        XCTAssertEqual(codes.map(\.code), ["P0AA6-00", "P0ABF-12", "P0CDF-00", "P3050-73", "P0A1F-93",
+                                           "U3000-47", "U3001-00", "U3003-16", "P1B48-00"])
+        XCTAssertTrue(codes.allSatisfy { $0.status == .historical })
+    }
+
+    func testARefusalOfTheMaskIsSpotted() {
+        XCTAssertTrue(ELM327.isUDS19Refusal(["7EC037F1931"]))
+        XCTAssertTrue(ELM327.isUDS19Refusal(["7EC 03 7F 19 31"]))
+        XCTAssertTrue(ELM327.isUDS19Refusal(["18DAF1EC037F1931"]))
+        XCTAssertFalse(ELM327.isUDS19Refusal(["74E100F5902FF0A6028", "74E21200A5200200562"]))
+        XCTAssertFalse(ELM327.isUDS19Refusal(["NO DATA"]))
+    }
+
     func testFailedThisCycleIsActive() {
         XCTAssertEqual(ELM327.udsStatus(0x02), .confirmed)
     }

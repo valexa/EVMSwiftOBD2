@@ -514,12 +514,16 @@ class ELM327 {
         return found.values.flatMap { $0 }
     }
 
-    /// A module's own fault list (UDS $19 $02 FF). `receiveFilter` (`ATCRA`) goes on after the
-    /// header, the order that worked by hand on the I-Pace's DC/DC converter (753, 2026-11-28).
+    /// A module's own fault list (UDS $19 $02), asked with status mask AF so the module sends only
+    /// entries with a failure bit. With FF the I-Pace inverters sent mostly "test not completed"
+    /// entries and ran into BUFFER FULL (2026-11-28). A module that refuses the mask is asked once
+    /// more with FF; `parseUDS19Data` drops non-failures either way. `receiveFilter` (`ATCRA`) goes
+    /// on after the header, the order that worked by hand on the I-Pace's DC/DC converter (753).
     func scanForUDSDTCs(header: String, receiveFilter: String? = nil) async throws -> [TroubleCode] {
         _ = try? await sendCommand("ATSH\(header)", retries: 1)
         if let receiveFilter { _ = try? await sendCommand("ATCRA\(receiveFilter)", retries: 1) }
-        let response = try await sendCommand("19 02 FF")
+        var response = try await sendCommand("19 02 AF")
+        if Self.isUDS19Refusal(response) { response = try await sendCommand("19 02 FF") }
         guard let messages = try canProtocol?.parse(response) else { return [] }
         return messages.compactMap(\.data).flatMap(Self.parseUDS19Data)
     }
@@ -559,6 +563,14 @@ class ELM327 {
     /// 2 pendingDTC, 3 confirmedDTC, 5 testFailedSinceLastClear, 7 warningIndicatorRequested. Bits 4
     /// and 6 only say a test hasn't completed.
     static func isFault(_ status: UInt8) -> Bool { status & 0xAF != 0 }
+
+    /// A single-frame `7F 19 ..` refusal of a $19 $02 request, 11- or 29-bit, spaced or not.
+    static func isUDS19Refusal(_ lines: [String]) -> Bool {
+        lines.contains { line in
+            let s = line.replacingOccurrences(of: " ", with: "").uppercased()
+            return s.range(of: "^([0-9A-F]{3}|[0-9A-F]{8})037F19", options: .regularExpression) != nil
+        }
+    }
 
     /// Maps an ISO 14229 DTC status byte to the badge status. bit0 testFailed
     /// means failing right now; bit3 confirmedDTC without it is a stored,
