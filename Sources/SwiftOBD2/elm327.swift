@@ -507,16 +507,23 @@ class ELM327 {
         _ = try? await sendCommand("ATSH\(header)", retries: 1)
         let response = try await sendCommand("19 02 FF")
         guard let messages = try canProtocol?.parse(response) else { return [] }
-        return messages.compactMap(\.data).flatMap(parseUDS19Data)
+        return messages.compactMap(\.data).flatMap(Self.parseUDS19Data)
     }
 
-    private func parseUDS19Data(_ data: Data) -> [TroubleCode] {
-        let bytes = Array(data)
-        // UDS $19/$02 response: 59 02 [status availability mask] then 4-byte
-        // records [b1 b2 b3 statusMask] — a 3-byte DTC plus its status byte.
-        guard bytes.count >= 3, bytes[0] == 0x59, bytes[1] == 0x02 else { return [] }
+    /// The codes in a UDS $19/$02 reply: `[59] 02 <status availability mask>`, then 4-byte
+    /// records `[b1 b2 b3 statusMask]`, a 3-byte DTC plus its status byte.
+    ///
+    /// `CANParser` hands on every reply without its service byte (`0x59` here, as it drops
+    /// Mode 09's `0x49`), so the data normally starts at `02`. This used to require the `0x59`,
+    /// so every BECM list read came back empty and the app showed none of the battery module's
+    /// own codes (2026-11-28: 9 historical codes on the owner's I-Pace, read by the Android app,
+    /// none on iOS). Both shapes are accepted.
+    static func parseUDS19Data(_ data: Data) -> [TroubleCode] {
+        var bytes = Array(data)
+        if bytes.first == 0x59 { bytes.removeFirst() }
+        guard bytes.count >= 2, bytes[0] == 0x02 else { return [] }
         var result: [TroubleCode] = []
-        var i = 3
+        var i = 2
         while i + 4 <= bytes.count {
             let b1 = bytes[i], b2 = bytes[i + 1], b3 = bytes[i + 2]
             // parseDTC builds the base P/C/B/U code from b1,b2 (and rejects 00 00).
