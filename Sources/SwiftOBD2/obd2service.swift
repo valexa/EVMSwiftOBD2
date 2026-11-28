@@ -451,9 +451,9 @@ public class OBDService: ObservableObject, OBDServiceDelegate, @unchecked Sendab
         }
     }
 
-    public func scanForUDSDTCs(header: String) async throws -> [TroubleCode] {
+    public func scanForUDSDTCs(header: String, receiveFilter: String? = nil) async throws -> [TroubleCode] {
         do {
-            return try await elm327.scanForUDSDTCs(header: header)
+            return try await elm327.scanForUDSDTCs(header: header, receiveFilter: receiveFilter)
         } catch {
             throw OBDServiceError.scanFailed(underlyingError: error)
         }

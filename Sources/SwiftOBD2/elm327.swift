@@ -514,8 +514,11 @@ class ELM327 {
         return found.values.flatMap { $0 }
     }
 
-    func scanForUDSDTCs(header: String) async throws -> [TroubleCode] {
+    /// A module's own fault list (UDS $19 $02 FF). `receiveFilter` (`ATCRA`) goes on after the
+    /// header, the order that worked by hand on the I-Pace's DC/DC converter (753, 2026-11-28).
+    func scanForUDSDTCs(header: String, receiveFilter: String? = nil) async throws -> [TroubleCode] {
         _ = try? await sendCommand("ATSH\(header)", retries: 1)
+        if let receiveFilter { _ = try? await sendCommand("ATCRA\(receiveFilter)", retries: 1) }
         let response = try await sendCommand("19 02 FF")
         guard let messages = try canProtocol?.parse(response) else { return [] }
         return messages.compactMap(\.data).flatMap(Self.parseUDS19Data)
