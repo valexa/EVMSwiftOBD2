@@ -22,6 +22,9 @@ public enum ECUID: UInt8, Codable, Sendable {
     case transmission = 0x01
     case unknown = 0x02
     case becm = 0x04
+    /// A DC/DC converter read directly (the I-Pace's 753). Outside 0 to 7 on purpose: `txID`
+    /// maps a reply's address with `& 0x07`, so no reply can land here by accident.
+    case dcdc = 0x10
 
     public var description: String {
         switch self {
@@ -33,6 +36,8 @@ public enum ECUID: UInt8, Codable, Sendable {
             return "Unknown"
         case .becm:
             return "BECM"
+        case .dcdc:
+            return "DC/DC"
         }
     }
 }

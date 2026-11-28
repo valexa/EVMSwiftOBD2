@@ -442,6 +442,15 @@ public class OBDService: ObservableObject, OBDServiceDelegate, @unchecked Sendab
     }
 
     /// Scans a specific ECU for DTCs using UDS Service $19 (readDTCByStatusMask).
+    /// Confirmed codes (Mode $03) from one module asked directly; see `ELM327.scanForModuleDTCs`.
+    public func scanForModuleDTCs(header: String, receiveFilter: String?) async throws -> [TroubleCode] {
+        do {
+            return try await elm327.scanForModuleDTCs(header: header, receiveFilter: receiveFilter)
+        } catch {
+            throw OBDServiceError.scanFailed(underlyingError: error)
+        }
+    }
+
     public func scanForUDSDTCs(header: String) async throws -> [TroubleCode] {
         do {
             return try await elm327.scanForUDSDTCs(header: header)

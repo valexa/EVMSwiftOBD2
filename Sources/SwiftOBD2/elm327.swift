@@ -503,6 +503,17 @@ class ELM327 {
         }
     }
 
+    /// Mode $03 sent to one module by its own address, with a receive filter on its reply. For
+    /// modules that keep codes but don't answer the broadcast (`7DF`): the I-Pace's DC/DC
+    /// converter (753) holds P0A11 there, which the broadcast fault scan never saw (2026-11-28).
+    /// Leaves ATSH and ATCRA on the module; the caller restores the functional address.
+    func scanForModuleDTCs(header: String, receiveFilter: String?) async throws -> [TroubleCode] {
+        _ = try? await sendCommand("ATSH\(header)", retries: 1)
+        if let receiveFilter { _ = try? await sendCommand("ATCRA\(receiveFilter)", retries: 1) }
+        let found = try await scanDTCs(command: OBDCommand.Mode3.GET_DTC.properties.command, status: .confirmed)
+        return found.values.flatMap { $0 }
+    }
+
     func scanForUDSDTCs(header: String) async throws -> [TroubleCode] {
         _ = try? await sendCommand("ATSH\(header)", retries: 1)
         let response = try await sendCommand("19 02 FF")
