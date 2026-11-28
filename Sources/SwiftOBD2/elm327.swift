@@ -541,7 +541,9 @@ class ELM327 {
         while i + 4 <= bytes.count {
             let b1 = bytes[i], b2 = bytes[i + 1], b3 = bytes[i + 2]
             // parseDTC builds the base P/C/B/U code from b1,b2 (and rejects 00 00).
-            if let base = parseDTC(Data([b1, b2])) {
+            // An entry whose status shows no failure is a check the module hasn't finished (bit 4 or
+            // 6, "test not completed"), not a fault: most of the I-Pace inverters' lists (2026-11-28).
+            if Self.isFault(bytes[i + 3]), let base = parseDTC(Data([b1, b2])) {
                 // b3 is the ISO 14229 failure-type byte; append as "-XX" so distinct
                 // sub-faults of the same base code stay distinct.
                 let code = base.code + String(format: "-%02X", b3)
@@ -553,11 +555,16 @@ class ELM327 {
         return result
     }
 
+    /// ISO 14229 status bits that mean something failed: 0 testFailed, 1 testFailedThisOperationCycle,
+    /// 2 pendingDTC, 3 confirmedDTC, 5 testFailedSinceLastClear, 7 warningIndicatorRequested. Bits 4
+    /// and 6 only say a test hasn't completed.
+    static func isFault(_ status: UInt8) -> Bool { status & 0xAF != 0 }
+
     /// Maps an ISO 14229 DTC status byte to the badge status. bit0 testFailed
     /// means failing right now; bit3 confirmedDTC without it is a stored,
     /// historical fault; bit2 pendingDTC alone is a single failed cycle.
     static func udsStatus(_ mask: UInt8) -> DTCStatus {
-        if mask & 0x01 != 0 { return .confirmed }
+        if mask & 0x03 != 0 { return .confirmed }
         if mask & 0x08 != 0 { return .historical }
         if mask & 0x04 != 0 { return .pending }
         return .historical

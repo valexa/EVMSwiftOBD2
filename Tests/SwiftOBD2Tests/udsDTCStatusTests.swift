@@ -44,4 +44,19 @@ final class UDSDTCStatusTests: XCTestCase {
     func testARefusalIsNoCodes() {
         XCTAssertTrue(ELM327.parseUDS19Data(Data([0x7F, 0x19, 0x31])).isEmpty)
     }
+
+    /// 40 and 50 are "test not completed": a check that hasn't run, not a fault. Most of the
+    /// I-Pace inverters' 19 02 FF entries were these (2026-11-28).
+    func testNotCompletedIsNotAFault() {
+        XCTAssertFalse(ELM327.isFault(0x40))
+        XCTAssertFalse(ELM327.isFault(0x50))
+        XCTAssertTrue(ELM327.isFault(0x20))   // failed since last clear
+        XCTAssertTrue(ELM327.isFault(0x28))
+        let data = Data([0x02, 0xFF, 0x0A, 0x60, 0x13, 0x40, 0x0A, 0x60, 0x28, 0x20])
+        XCTAssertEqual(ELM327.parseUDS19Data(data).map(\.code), ["P0A60-28"])
+    }
+
+    func testFailedThisCycleIsActive() {
+        XCTAssertEqual(ELM327.udsStatus(0x02), .confirmed)
+    }
 }
