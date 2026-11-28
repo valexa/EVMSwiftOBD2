@@ -872,7 +872,8 @@ func parseDTC(_ data: Data) -> TroubleCode? {
     dtc += String(format: "%04X", (UInt16(first) & 0x3F) << 8 | UInt16(second)).dropFirst()
     // pull description from the DTCs array
 
-    return TroubleCode(code: dtc, description: codes[dtc] ?? "No description available.")
+    // Empty when the table has no name: the app shows no name line, not a placeholder (2026-11-28).
+    return TroubleCode(code: dtc, description: codes[dtc] ?? "")
 }
 
 public class Monitor {
