@@ -73,6 +73,8 @@ final class UDSDTCStatusTests: XCTestCase {
         XCTAssertTrue(ELM327.isUDS19Refusal(["18DAF1EC037F1931"]))
         XCTAssertFalse(ELM327.isUDS19Refusal(["74E100F5902FF0A6028", "74E21200A5200200562"]))
         XCTAssertFalse(ELM327.isUDS19Refusal(["NO DATA"]))
+        // Response pending: the list follows, so it isn't a refusal.
+        XCTAssertFalse(ELM327.isUDS19Refusal(["7EC037F1978", "7EC10275902AF0AA600"]))
     }
 
     func testFailedThisCycleIsActive() {

@@ -503,17 +503,6 @@ class ELM327 {
         }
     }
 
-    /// Mode $03 sent to one module by its own address, with a receive filter on its reply. For
-    /// modules that keep codes but don't answer the broadcast (`7DF`): the I-Pace's DC/DC
-    /// converter (753) holds P0A11 there, which the broadcast fault scan never saw (2026-11-28).
-    /// Leaves ATSH and ATCRA on the module; the caller restores the functional address.
-    func scanForModuleDTCs(header: String, receiveFilter: String?) async throws -> [TroubleCode] {
-        _ = try? await sendCommand("ATSH\(header)", retries: 1)
-        if let receiveFilter { _ = try? await sendCommand("ATCRA\(receiveFilter)", retries: 1) }
-        let found = try await scanDTCs(command: OBDCommand.Mode3.GET_DTC.properties.command, status: .confirmed)
-        return found.values.flatMap { $0 }
-    }
-
     /// A module's own fault list (UDS $19 $02), asked with status mask AF so the module sends only
     /// entries with a failure bit. With FF the I-Pace inverters sent mostly "test not completed"
     /// entries and ran into BUFFER FULL (2026-11-28). A module that refuses the mask is asked once
@@ -565,10 +554,11 @@ class ELM327 {
     static func isFault(_ status: UInt8) -> Bool { status & 0xAF != 0 }
 
     /// A single-frame `7F 19 ..` refusal of a $19 $02 request, 11- or 29-bit, spaced or not.
+    /// `7F 19 78` (response pending) isn't one: the module is asking for time and the list follows.
     static func isUDS19Refusal(_ lines: [String]) -> Bool {
         lines.contains { line in
             let s = line.replacingOccurrences(of: " ", with: "").uppercased()
-            return s.range(of: "^([0-9A-F]{3}|[0-9A-F]{8})037F19", options: .regularExpression) != nil
+            return s.range(of: "^([0-9A-F]{3}|[0-9A-F]{8})037F19(?!78)", options: .regularExpression) != nil
         }
     }
 
